@@ -20,13 +20,14 @@ GAMES = [("fruit", "FRUIT SLICE", "1 or 2 players"), ("boxing", "BOXING", "1 pla
          ("dressup", "DRESS UP", "1 player"), None, None, None]
 COLS = 3
 SETTINGS = (0.8, 0.04, 0.96, 0.13)   # u0, v0, u1, v1 in 0..1 of the screen
+HOWTO = (0.56, 0.04, 0.77, 0.13)     # HOW TO PLAY: replays the start-up how-to cards
 GRID = (0.06, 0.2, 0.94, 0.86)
 GAP = 0.03
 GOLD = (255, 205, 70)
 
 
 def tile_zones():
-    """Pickable areas in 0..1 screen units: tile0..tile5 and settings."""
+    """Pickable areas in 0..1 screen units: tile0..tile5, howto and settings."""
     u0, v0, u1, v1 = GRID
     rows = math.ceil(len(GAMES) / COLS)
     w = (u1 - u0 - GAP * (COLS - 1)) / COLS
@@ -34,12 +35,13 @@ def tile_zones():
     zones = {f"tile{i}": (u0 + (i % COLS) * (w + GAP), v0 + (i // COLS) * (h + GAP),
                           u0 + (i % COLS) * (w + GAP) + w, v0 + (i // COLS) * (h + GAP) + h)
              for i in range(len(GAMES))}
+    zones["howto"] = HOWTO
     zones["settings"] = SETTINGS
     return zones
 
 
 class Home:
-    """Hover / remote logic. update() returns what was picked: a game key, "settings", or None."""
+    """Hover / remote logic. update() returns what was picked: a game key, "howto", "settings", or None."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -52,7 +54,8 @@ class Home:
 
     def needed(self, zone):
         m = self.cfg["menu"]
-        return m["settings_hover_seconds"] if zone == "settings" else m["hover_seconds"]
+        # The strip above head height: a longer hold, so a stretching kid doesn't open it by accident.
+        return m["settings_hover_seconds"] if zone in ("settings", "howto") else m["hover_seconds"]
 
     def update(self, pointers, dt):
         self.t += dt
@@ -84,9 +87,9 @@ class Home:
 
     def pick(self, zone):
         self.hover = dict.fromkeys(self.hover, 0.0)
-        if zone == "settings":
+        if zone in ("settings", "howto"):
             self.sounds.append("select")
-            return "settings"
+            return zone
         game = GAMES[int(zone[4:])]
         if game is None:
             self.nope[zone] = self.t
@@ -96,12 +99,14 @@ class Home:
         return game[0]
 
     def press(self, key):
-        """Remote: arrows move round the grid (Up from the top row reaches Settings), OK opens."""
+        """Remote: arrows move round the grid (Up from the top row reaches HOW TO PLAY / Settings),
+        OK opens."""
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             return self.pick(self.focus)
-        if self.focus == "settings":
-            if key == pygame.K_DOWN:
-                self.focus = f"tile{COLS - 1}"
+        if self.focus in ("howto", "settings"):
+            moves = {("howto", pygame.K_RIGHT): "settings", ("settings", pygame.K_LEFT): "howto",
+                     ("howto", pygame.K_DOWN): f"tile{COLS - 2}", ("settings", pygame.K_DOWN): f"tile{COLS - 1}"}
+            self.focus = moves.get((self.focus, key), self.focus)
             return None
         i = int(self.focus[4:])
         if key == pygame.K_LEFT and i % COLS:
@@ -110,7 +115,7 @@ class Home:
             i += 1
         elif key == pygame.K_UP:
             if i < COLS:
-                self.focus = "settings"
+                self.focus = "settings" if i == COLS - 1 else "howto"
                 return None
             i -= COLS
         elif key == pygame.K_DOWN and i + COLS < len(GAMES):
@@ -147,7 +152,7 @@ class HomeRenderer:
 
         theme.text(screen, theme.font(H * 0.065), "MOTION BOX", GOLD, outline=3, topleft=(W * 0.06, H * 0.045))
         theme.text(screen, theme.font(H * 0.05), time.strftime("%H:%M"), theme.CREAM, outline=2,
-                   midright=(W * 0.77, H * 0.085))
+                   midright=(W * 0.53, H * 0.085))
 
         def rect(zone):
             u0, v0, u1, v1 = home.zones[zone]
@@ -161,6 +166,11 @@ class HomeRenderer:
         self.gear(screen, (box.x + box.h * 0.55, box.centery), box.h * 0.32, theme.CREAM)
         theme.text(screen, theme.font(box.h * 0.42), "SETTINGS", theme.CREAM, outline=2,
                    midleft=(box.x + box.h * 1.05, box.centery))
+        box = rect("howto")
+        self.frame(screen, box, home, "howto")
+        self.question(screen, (box.x + box.h * 0.55, box.centery), box.h * 0.32, theme.CREAM)
+        theme.text(screen, theme.font(box.h * 0.42), "HOW TO PLAY", theme.CREAM, outline=2,
+                   midleft=(box.x + box.h * 1.05, box.centery))
 
         no_signal = not getattr(tracker, "signal", True)
         if no_signal:
@@ -170,7 +180,7 @@ class HomeRenderer:
         else:
             msg = "Raise a hand, point at a game and hold"
         theme.text(screen, theme.font(H * 0.04), msg, theme.CREAM, outline=2, center=(W // 2, int(H * 0.925)))
-        theme.text(screen, theme.font(H * 0.024, name="arial"), "Mouse: click a game   |   Remote: arrows move, OK opens", (170, 165, 190),
+        theme.text(screen, theme.font(H * 0.024, name="arial"), "New here? Pick HOW TO PLAY   |   Mouse: click   |   Remote: arrows, OK", (170, 165, 190),
                    outline=1, center=(W // 2, int(H * 0.97)))
         for u, v in game.pointers():  # where your hands point
             self.cursor(screen, (int(u * W), int(v * H)), H * 0.03)
@@ -274,6 +284,14 @@ class HomeRenderer:
                 a, b = k / n, min(1, (k + 1) / n)
                 pygame.draw.line(screen, color, (x0 + (x1 - x0) * a, y0 + (y1 - y0) * a),
                                  (x0 + (x1 - x0) * b, y0 + (y1 - y0) * b), 3)
+
+    @staticmethod
+    def question(screen, center, r, color):
+        """A "?" in a ring."""
+        cx, cy = int(center[0]), int(center[1])
+        pygame.draw.circle(screen, color, (cx, cy), int(r * 1.05), max(2, int(r * 0.2)))
+        q = theme.font(r * 1.5).render("?", True, color)
+        screen.blit(q, q.get_rect(center=(cx, cy + r * 0.05)))
 
     @staticmethod
     def gear(screen, center, r, color):

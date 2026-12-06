@@ -12,7 +12,8 @@ Inspired by the Nex Playground. Built for kids, runs on a small PC under the TV,
 
 1. **Boot animation:** "MOTION BOX" drops in letter by letter with a swipe trail and a chime.
 2. **How to use it:** four short animated cards. Each moves on by itself after a few seconds; click or
-   press any key for the next one, or **SKIP** to jump past them.
+   press any key for the next one, or **SKIP** to jump past them. Watch them again any time with
+   **HOW TO PLAY** on the home screen.
 3. **Network** (on the console box): Wi-Fi, internet and remote access at a glance; it goes on by itself.
 4. **Stand in the middle:** the camera checks it can see your whole body, then the home screen opens.
 

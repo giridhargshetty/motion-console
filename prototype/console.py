@@ -152,6 +152,10 @@ def main():
                     game.press(event.key)
 
             if intro.active:  # the camera warms up in the background meanwhile
+                if not intro.startup:  # replayed from HOW TO PLAY: keep following the players
+                    seq, _, people, t_pose = tracker.latest()
+                    game.track(people, seq != last_seq, t_pose, time.perf_counter(), game.view)
+                    last_seq = seq
                 for pos in clicks:
                     if intro.skip_button(screen.get_size()).collidepoint(pos):
                         intro.skip_all()
@@ -162,7 +166,7 @@ def main():
                     if name in sounds:
                         sounds[name].play()
                 intro.sounds.clear()
-                if not intro.active and net.available and cfg["network"]["show_at_startup"]:
+                if not intro.active and intro.startup and net.available and cfg["network"]["show_at_startup"]:
                     setup.open()
                 if fullscreen:
                     pygame.mouse.set_visible(time.perf_counter() - mouse_t < 4)
@@ -227,6 +231,8 @@ def main():
             elif pick == "dressup":
                 names = dressup_fit.costume_names(cfg["dressup"]["costumes"])
                 dressup = DressUp(cfg, game, names, dressup_fit.sparkly(names))
+            elif pick == "howto":
+                intro.show_guide()
             elif pick == "settings" and net.available:
                 setup.open()
             for source in (game, boxing, dressup, home):

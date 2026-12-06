@@ -81,3 +81,28 @@ def test_mouse_click_picks_players_and_mode_in_fruit_slice():
     assert game.state == "ready" and game.mode == "survival"
     game.click(0.01, 0.99)  # anywhere on the ready screen = OK
     assert game.state == "countdown"
+
+
+def test_how_to_play_button_opens_the_cards_again():
+    home = Home(fs.load_config())
+    u0, v0, u1, v1 = home.zones["howto"]
+    assert home.click((u0 + u1) / 2, (v0 + v1) / 2) == "howto"
+    it = Intro(cfg(boot=False, guide=False))   # even with the start-up cards switched off
+    assert not it.active
+    it.show_guide()
+    assert it.active and it.part == "guide" and it.card == 0 and not it.startup
+    assert run(it, 4.0 * len(CARDS) + 0.1) and not it.active
+
+
+def test_remote_reaches_how_to_play_and_settings():
+    import pygame
+    home = Home(fs.load_config())
+    home.press(pygame.K_UP)                 # from the first tile
+    assert home.focus == "howto"
+    home.press(pygame.K_RIGHT)
+    assert home.focus == "settings"
+    home.press(pygame.K_LEFT)
+    assert home.press(pygame.K_RETURN) == "howto"
+    home.focus = "settings"
+    home.press(pygame.K_DOWN)
+    assert home.focus == "tile2"

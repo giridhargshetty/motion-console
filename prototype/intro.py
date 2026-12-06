@@ -34,6 +34,7 @@ class Intro:
         self.boot_seconds = c.get("boot_seconds", 3.5) if c.get("boot", True) else 0.0
         self.card_seconds = c.get("card_seconds", 4.0)
         self.cards = CARDS if c.get("guide", True) else []
+        self.startup = True   # False when replayed from the home screen's HOW TO PLAY
         self.t = 0.0          # time in the current part
         self.part = "boot" if self.boot_seconds else ("guide" if self.cards else "done")
         self.card = 0
@@ -73,6 +74,11 @@ class Intro:
             self.t = self.card * self.card_seconds
             self.sounds.append("beep")
         return False
+
+    def show_guide(self):
+        """HOW TO PLAY on the home screen: the cards again (even if switched off at start-up)."""
+        self.cards, self.startup = CARDS, False
+        self.part, self.t, self.card = "guide", 0.0, 0
 
     def skip_all(self):
         return self._done() if self.active else False
