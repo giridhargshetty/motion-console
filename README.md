@@ -1,16 +1,32 @@
-# Motion Console
+# MOTION BOX (Motion Console)
 
 A do-it-yourself **camera motion-game console**: a phone (or webcam) watches the player, an AI pose
 model tracks their body, and games on the TV react to their movement. No controllers, no keyboard:
-you pick games by raising a hand and pointing.
+you pick games by raising a hand and pointing, or simply click with a mouse.
 
 Inspired by the Nex Playground. Built for kids, runs on a small PC under the TV, written in Python.
 
 ![Home screen](docs/images/home.png)
 
-| Start-up | How to use (4 short cards) |
+## What you see when it starts
+
+1. **Boot animation:** "MOTION BOX" drops in letter by letter with a swipe trail and a chime.
+2. **How to use it:** four short animated cards. Each moves on by itself after a few seconds; click or
+   press any key for the next one, or **SKIP** to jump past them.
+3. **Network** (on the console box): Wi-Fi, internet and remote access at a glance; it goes on by itself.
+4. **Stand in the middle:** the camera checks it can see your whole body, then the home screen opens.
+
+![MOTION BOX boot animation](docs/images/boot.png)
+
+| Stand back | Point and hold |
 | --- | --- |
-| ![MOTION BOX boot animation](docs/images/boot.png) | ![How-to card](docs/images/how_to.png) |
+| ![Stand back](docs/images/howto_stand_back.png) | ![Point and hold](docs/images/howto_point_and_hold.png) |
+| **Or click** | **Move to play!** |
+| ![Or click](docs/images/howto_or_click.png) | ![Move to play](docs/images/howto_move_to_play.png) |
+| **Stand in the middle** | **Network** |
+| ![Stand in the middle](docs/images/calibrate.png) | ![Network screen](docs/images/network.png) |
+
+The screens before a game share the home screen's plain navy look; each game has its own style.
 
 | Fruit Slice | Boxing | Dress Up |
 | --- | --- | --- |
