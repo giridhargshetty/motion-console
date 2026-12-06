@@ -108,6 +108,12 @@ class DressUp:
             elif key == pygame.K_UP:
                 self.pick("costumes")
 
+    def click(self, u, v):
+        """Mouse click at (u, v) in 0..1 of the screen: a costume, HOME, COSTUMES or PHOTO."""
+        for zone, (x0, y0, x1, y1) in self.zones().items():
+            if x0 <= u <= x1 and y0 <= v <= y1:
+                return self.pick(zone)
+
     def pick(self, zone):
         self.sounds.append("select")
         if zone == "home":

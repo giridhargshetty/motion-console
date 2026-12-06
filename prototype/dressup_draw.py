@@ -356,7 +356,7 @@ class DressUpRenderer:
         holding = any(v > 0 for v in g.hover.values())
         theme.text(screen, theme.font(H * 0.038), "Keep holding..." if holding else "Raise a hand, point at a costume and hold",
                    theme.CREAM, outline=2, center=(W // 2, int(H * 0.925)))
-        theme.text(screen, theme.font(H * 0.024, name="arial"), "Remote:  arrows move  |  OK picks  |  Back = home",
+        theme.text(screen, theme.font(H * 0.024, name="arial"), "Click to pick  |  Remote:  arrows move, OK picks, Back = home",
                    (190, 180, 210), outline=1, center=(W // 2, int(H * 0.97)))
         self.cursors(screen, g, W, H)
 

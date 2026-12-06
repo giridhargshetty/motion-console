@@ -129,6 +129,31 @@ def panels(screen_size, cam_rect):
     return out
 
 
+NAVY = (18, 16, 40)
+FRAME = (90, 80, 140)
+
+
+def build_simple_backdrop(screen_size, cam_rect, title="MOTION BOX"):
+    """The plain console look (same as the home screen): a navy gradient, the camera picture in a
+    rounded frame, and the console's name. Used before a game is picked (calibration, settings)."""
+    w, h = screen_size
+    surf = pygame.Surface(screen_size)
+    for y in range(h):
+        k = y / h
+        surf.fill((int(12 + 10 * k), int(14 + 8 * k), int(30 + 22 * k)), pygame.Rect(0, y, w, 1))
+    outer = cam_rect.inflate(16, 16)
+    pygame.draw.rect(surf, NAVY, outer, border_radius=18)
+    pygame.draw.rect(surf, FRAME, outer, 3, border_radius=18)
+    side = cam_rect.x - 16
+    if side > w * 0.12:  # room beside the picture: the name on the left, big
+        f = font(min(side * 0.22, h * 0.09))
+        y = h * 0.1
+        for word in title.split():
+            r = text(surf, f, word, (255, 205, 70), outline=3, midtop=(side / 2 + 4, y))
+            y = r.bottom
+    return surf
+
+
 def build_backdrop(screen_size, cam_rect):
     surf = wood(screen_size)
     t = frame_thickness(screen_size[1])

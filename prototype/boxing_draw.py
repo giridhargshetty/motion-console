@@ -551,7 +551,7 @@ class BoxingRenderer:
             holding = any(v > 0 for v in g.hover.values())
             say("Keep holding..." if holding else "Raise a hand, point at a fighter and hold", 0.82, 0.045,
                 GOLD if holding else theme.CREAM)
-            say("Remote:  Left / OK / Right = fighter  |  Up or Back = home", 0.89, 0.028, (200, 190, 170), 2)
+            say("Click a fighter  |  Remote:  Left / OK / Right  |  Back = home", 0.89, 0.028, (200, 190, 170), 2)
         elif st == "ready":
             say(g.opponent.name, 0.3, 0.1, GOLD, 4)
             say(LEVELS[min(g.focus, 2)], 0.39, 0.04, theme.CREAM, 2)

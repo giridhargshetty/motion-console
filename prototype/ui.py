@@ -87,7 +87,7 @@ class Pointer:
 
     def draw(self, screen, buttons, scale):
         for i, b in enumerate(buttons):
-            fill = theme.GOLD if b.primary else (45, 25, 14)
+            fill = theme.GOLD if b.primary else (30, 26, 60)
             if self.mouse_pos and b.rect.collidepoint(self.mouse_pos):
                 fill = tuple(min(255, c + 35) for c in fill)
             pygame.draw.rect(screen, fill, b.rect, border_radius=10)
@@ -98,7 +98,7 @@ class Pointer:
                 bar.bottom = b.rect.bottom
                 pygame.draw.rect(screen, (120, 230, 140), bar, border_radius=10)
             focused = self.keys_used and i == self.focus
-            pygame.draw.rect(screen, theme.CREAM if focused else theme.GOLD, b.rect,
+            pygame.draw.rect(screen, theme.CREAM if focused else (theme.GOLD if b.primary else theme.FRAME), b.rect,
                              5 if focused else 2, border_radius=10)
             color = theme.INK if b.primary or frac > 0.5 else theme.CREAM
             size = min(b.rect.h * (0.42 if b.sub else 0.55), scale * 0.05)

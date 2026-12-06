@@ -49,6 +49,12 @@ combo_seconds = 0.4  # cuts this close together build a combo (3+ = bonus points
 hover_seconds = 1.2  # hold a hand on a mode (or a setup button) this long to pick it
 settings_hover_seconds = 2.5  # the WI-FI / SETTINGS strip above head height: longer, so kids don't open it
 
+[intro]
+boot = true              # MOTION BOX boot animation at start-up (click or any key skips it)
+boot_seconds = 3.5
+guide = true             # then the short "how to use" cards; each moves on by itself
+card_seconds = 4.0
+
 [network]
 backend = "auto"         # "auto" = NetworkManager (nmcli) when present, i.e. the Linux kiosk; off elsewhere.
                          # "fake" = simulated networks, to try the Wi-Fi screens on the laptop

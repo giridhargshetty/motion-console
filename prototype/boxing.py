@@ -248,6 +248,16 @@ class Boxing:
             elif self.t - self.state_t >= self.b["result_seconds"]:
                 self.goto("select")
 
+    def click(self, u, v):
+        """Mouse click at (u, v) in 0..1 of the screen: a boxer card or HOME, or OK elsewhere."""
+        if self.state == "select":
+            for zone, (x0, y0, x1, y1) in self.zones().items():
+                if x0 <= u <= x1 and y0 <= v <= y1:
+                    return self.pick(zone)
+        else:
+            import pygame
+            self.press(pygame.K_RETURN)
+
     def pick(self, zone):
         self.hover = dict.fromkeys(self.hover, 0.0)
         self.sounds.append("select")

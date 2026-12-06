@@ -8,6 +8,10 @@ Inspired by the Nex Playground. Built for kids, runs on a small PC under the TV,
 
 ![Home screen](docs/images/home.png)
 
+| Start-up | How to use (4 short cards) |
+| --- | --- |
+| ![MOTION BOX boot animation](docs/images/boot.png) | ![How-to card](docs/images/how_to.png) |
+
 | Fruit Slice | Boxing | Dress Up |
 | --- | --- | --- |
 | ![Fruit Slice](docs/images/fruit_slice.png) | ![Boxing](docs/images/boxing.png) | ![Dress Up](docs/images/dress_up.png) |
@@ -21,8 +25,9 @@ Inspired by the Nex Playground. Built for kids, runs on a small PC under the TV,
 - **Dress Up:** a magic mirror. Pick one of 10 costumes (knight, wizard, viking, superhero, ...) and it
   follows your body on screen.
 
-Everything works three ways: **hands** (raise a hand, point at a button, hold), a **mouse**, or a
-**TV-style remote** (arrow keys + OK, for example a USB air-mouse remote).
+Everything works three ways: **hands** (raise a hand, point at a button, hold), a **mouse** (click
+anything; the pointer appears when the mouse moves), or a **TV-style remote** (arrow keys + OK, for
+example a USB air-mouse remote).
 
 ## What you need
 
@@ -60,7 +65,9 @@ The pose models (~15 MB) download automatically the first time.
   index = 0          # find yours: python bench/bench_pose.py --list
   ```
 
-**First run:** stand in the middle so your whole body shows, hold still for a moment (calibration),
+**First run:** a short *MOTION BOX* start-up animation plays, then four quick "how to use" cards
+(each moves on by itself; click or press any key to go faster, SKIP to jump past them; turn them off
+under `[intro]` in `config.toml`). Then stand in the middle so your whole body shows, hold still for a moment (calibration),
 choose 1 or 2 players, then pick a game on the home screen. The picture turns the right way up by
 itself if the phone is on its side.
 
@@ -122,7 +129,8 @@ variant (start-up shortcut) is there too.
 ```
 
 The tests cover gesture rules (slicing, punching vs. blocking, dodging), the boxer's AI, survival
-lives, player colours, camera rotation, Wi-Fi parsing and the phone video protocol, all without a camera.
+lives, player colours, camera rotation, Wi-Fi parsing, the phone video protocol, the start-up intro
+and mouse clicks on the menus, all without a camera.
 
 ## Status
 

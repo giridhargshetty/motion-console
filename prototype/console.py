@@ -4,14 +4,15 @@ Run from the repo root:   .venv\Scripts\python prototype\console.py
 (prototype\fruit_slice.py still works and starts the same console.)
 
 Flow (no keyboard needed):
-  network screen -> calibrate -> HOME SCREEN -> game
+  MOTION BOX boot animation -> how-to cards (intro.py) -> network screen -> calibrate -> HOME SCREEN -> game
     FRUIT SLICE: how many players?, then Classic or Survival (fruit_slice.py)
     BOXING: pick a boxer, 1 player (boxing.py, boxing_draw.py)
     DRESS UP: a magic mirror, costumes follow you (dressup.py, dressup_draw.py, dressup_fit.py)
   The game picker is a TV-style home screen (home.py): six tiles (the games, then empty slots
   for future ones) and Settings.
 Keys (for the grown-up): R rotate camera  S skeleton  D debug line  F fullscreen  Ctrl+Q quit
-Remote (D-pad): arrows pick, OK starts, Esc/Back = back. Settings: prototype/config.toml
+Remote (D-pad): arrows pick, OK starts, Esc/Back = back. Mouse: click anything to pick it.
+Settings: prototype/config.toml
 
 The lobby (calibration, player count, picker, tracking people) lives in fruit_slice.Game, which
 also runs Fruit Slice itself; boxing borrows its tracking while it's on.
@@ -36,6 +37,7 @@ from dressup import DressUp  # noqa: E402
 from dressup_draw import DressUpRenderer, make_sounds as dressup_sounds  # noqa: E402
 from console_setup import Setup  # noqa: E402
 from home import Home, HomeRenderer  # noqa: E402
+from intro import Intro, IntroRenderer, boot_sound  # noqa: E402
 from network import Network  # noqa: E402
 
 STOP_CONSOLE = fs.STOP_CONSOLE  # exit code for Ctrl+Q: the launcher stops instead of restarting
@@ -86,9 +88,16 @@ def main():
     home_renderer = HomeRenderer(renderer)
     net = Network(cfg["network"]["backend"])
     setup = Setup(cfg, net)
-    if net.available and cfg["network"]["show_at_startup"]:
+    intro = Intro(cfg)                      # boot animation + how-to cards, then the network screen
+    intro_renderer = IntroRenderer(home_renderer)
+    if not intro.active and net.available and cfg["network"]["show_at_startup"]:
         setup.open()
     sounds = fs.make_sounds() | boxing_sounds() | dressup_sounds()
+    try:
+        sounds["boot"] = pygame.sndarray.make_sound(boot_sound(*pygame.mixer.get_init()[::2]))
+    except (TypeError, pygame.error):
+        pass
+    mouse_t = -99.0  # when the mouse last moved: its pointer shows for a few seconds after
     clock = pygame.time.Clock()
     last_seq = 0
     perf_log = HERE.parent / "logs" / "perf.log"  # read remotely to check the box keeps up
@@ -98,16 +107,30 @@ def main():
         running = True
         stop_console = False
         while running:
-            pick = None  # a home-screen choice this frame (by hand or remote)
+            pick = None  # a home-screen choice this frame (by hand, mouse or remote)
+            clicks = []  # left mouse clicks (screen pixels), handled once the play area is known
             events = pygame.event.get()
             for event in events:
                 if event.type == pygame.QUIT:
                     running = False
+                elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+                    mouse_t = time.perf_counter()
+                    if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not setup.active:
+                        clicks.append(event.pos)  # (the setup screens read clicks themselves)
+                    elif event.type == pygame.MOUSEMOTION and game.state == "home" and boxing is None                             and dressup is None:
+                        w, h = screen.get_size()
+                        home.point(event.pos[0] / w, event.pos[1] / h)
+                    continue
                 elif event.type != pygame.KEYDOWN:
                     continue
                 # Quit is Ctrl+Q only: a remote's Back button sends Esc, which must not end the console.
                 elif event.key == pygame.K_q and event.mod & pygame.KMOD_CTRL:
                     running, stop_console = False, True
+                elif intro.active:
+                    if event.key in (pygame.K_ESCAPE, pygame.K_AC_BACK):
+                        intro.skip_all()
+                    elif event.key not in (pygame.K_LCTRL, pygame.K_RCTRL):
+                        intro.skip()
                 elif setup.active:
                     continue  # the setup screens use the keys themselves (typing a password)
                 elif event.key == pygame.K_r:
@@ -128,6 +151,28 @@ def main():
                 else:
                     game.press(event.key)
 
+            if intro.active:  # the camera warms up in the background meanwhile
+                for pos in clicks:
+                    if intro.skip_button(screen.get_size()).collidepoint(pos):
+                        intro.skip_all()
+                    else:
+                        intro.skip()
+                intro.update(clock.get_time() / 1000)
+                for name in intro.sounds:
+                    if name in sounds:
+                        sounds[name].play()
+                intro.sounds.clear()
+                if not intro.active and net.available and cfg["network"]["show_at_startup"]:
+                    setup.open()
+                if fullscreen:
+                    pygame.mouse.set_visible(time.perf_counter() - mouse_t < 4)
+                if intro.active:
+                    intro_renderer.draw(screen, intro)
+                    pygame.display.flip()
+                    clock.tick(60)
+                    continue
+                clicks = []
+
             seq, frame, people, t_pose = tracker.latest()
             fresh = seq != last_seq
             last_seq = seq
@@ -137,6 +182,16 @@ def main():
             tracker.want_mask = dressup is not None and cfg["dressup"]["person_mask"]
             tracker.recheck_rotation = game.state == "calibrate"  # follow the phone if it was turned
             now = time.perf_counter()
+            W, H = screen.get_size()
+            for mx, my in clicks:  # the mouse: a click picks at once, wherever hands would hover
+                if boxing is not None:
+                    boxing.click(mx / W, my / H)
+                elif dressup is not None:
+                    dressup.click(mx / W, my / H)
+                elif game.state == "home":
+                    pick = home.click(mx / W, my / H) or pick
+                else:
+                    game.click((mx - rect.x) / rect.h, (my - rect.y) / rect.h)
             if setup.active:
                 dt = game.track(people, fresh, t_pose, now, view)
                 hands_px = [(int(rect.x + u * rect.w), int(rect.y + v * rect.h)) for u, v in game.pointers()]
@@ -181,19 +236,23 @@ def main():
                             sounds[name].play()
                     source.sounds.clear()
 
-            # Full screen hides the mouse pointer during play; show it on the setup screens,
-            # where a plugged-in mouse is one of the ways to press buttons.
-            if fullscreen and pygame.mouse.get_visible() != setup.active:
-                pygame.mouse.set_visible(setup.active)
+            # Full screen hides the mouse pointer while you play. In the menus it shows for a few
+            # seconds after the mouse moves (a box with no mouse never shows a stray pointer).
+            playing = (boxing.state in ("countdown", "fight") if boxing is not None else
+                       dressup is None and game.state in ("countdown", "play", "boom"))
+            show_mouse = setup.active or (not playing and now - mouse_t < 4)
+            if fullscreen and pygame.mouse.get_visible() != show_mouse:
+                pygame.mouse.set_visible(show_mouse)
             if boxing is not None and not setup.active:
                 boxing_renderer.draw(screen, boxing, tracker, frame, fresh, rect, view, clock.get_fps())
             elif dressup is not None and not setup.active:
                 dressup_renderer.draw(screen, dressup, tracker, frame, fresh, view, clock.get_fps())
             elif game.state == "home" and not setup.active:
                 home_renderer.draw(screen, home, game, tracker)
-            else:
+            else:  # before a game is picked (calibration, settings): the plain console look
+                simple = boxing is None and dressup is None and game.state in ("calibrate", "home")
                 renderer.draw(screen, game, tracker, frame, fresh, people, clock.get_fps(), rect, view,
-                              overlay=setup if setup.active else None)
+                              overlay=setup if setup.active else None, simple=simple)
             pygame.display.flip()
             if now >= next_perf:
                 next_perf = now + 30

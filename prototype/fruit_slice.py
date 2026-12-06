@@ -25,6 +25,7 @@ import json
 import math
 import random
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -358,6 +359,18 @@ class Game:
             elif self.t - self.state_t >= OVER_COOLDOWN:
                 self.goto("menu")
                 self.sounds.append("select")
+
+    def click(self, x, y):
+        """Mouse click at (x, y) in world units of the play area: picks a box straight away,
+        or starts / continues like OK on the ready and game-over screens."""
+        zones = {"players": self.player_zones(), "menu": self.menu_zones()}.get(self.state, {})
+        for zone, (x0, y0, x1, y1) in zones.items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                if self.state == "players":
+                    return self.choose_players(1 if zone == "one" else 2)
+                return self.select(zone)
+        if self.state in ("ready", "over"):
+            self.press(pygame.K_RETURN)
 
     def update(self, people, fresh, t_pose, t, view):
         dt = self.track(people, fresh, t_pose, t, view)
@@ -745,14 +758,16 @@ class Renderer:
         self.no_signal = False
         self.camera_status = ""
 
-    def prepare(self, screen, tracker, frame, fresh, rect, view):
-        """Shared by every game: the dojo backdrop, the alpha layer, the camera picture (cam_surf,
-        sized to the play area) and the camera status. Leaves the play area empty."""
+    def prepare(self, screen, tracker, frame, fresh, rect, view, simple=False):
+        """Shared by every game: the dojo backdrop (or the plain console one: simple), the alpha
+        layer, the camera picture (cam_surf, sized to the play area) and the camera status.
+        Leaves the play area empty."""
         self.rect = rect
-        key = (screen.get_size(), tuple(rect))
+        key = (screen.get_size(), tuple(rect), simple)
         if key != self.backdrop_key:
             self.backdrop_key = key
-            self.backdrop = theme.build_backdrop(screen.get_size(), rect)
+            build = theme.build_simple_backdrop if simple else theme.build_backdrop
+            self.backdrop = build(screen.get_size(), rect)
             self.layer = pygame.Surface(rect.size, pygame.SRCALPHA)
             self.dim = pygame.Surface(rect.size, pygame.SRCALPHA)
             self.dim.fill((0, 0, 0, 110))
@@ -773,9 +788,10 @@ class Renderer:
         base = {"mid": h / 14, "big": h / 10, "huge": h / 5}[size]
         return theme.font(int(base * (0.5 + 0.5 * grow)))
 
-    def draw(self, screen, game, tracker, frame, fresh, people, fps, rect, view, overlay=None):
-        """overlay: a setup screen (Wi-Fi etc.) drawn in the play area instead of the game."""
-        self.prepare(screen, tracker, frame, fresh, rect, view)
+    def draw(self, screen, game, tracker, frame, fresh, people, fps, rect, view, overlay=None, simple=False):
+        """overlay: a setup screen (Wi-Fi etc.) drawn in the play area instead of the game.
+        simple: the plain console look instead of Fruit Slice's dojo (before a game is picked)."""
+        self.prepare(screen, tracker, frame, fresh, rect, view, simple)
         if self.cam_surf is not None:
             screen.blit(self.cam_surf, rect)
 
@@ -795,7 +811,10 @@ class Renderer:
             screen.blit(self.dim, rect)  # twice: setup text needs a darker picture behind it
             overlay.draw(screen, rect)
             screen.set_clip(None)
-            self.draw_panels(screen, game, tracker, rect, fps, hint="Settings")
+            if simple:
+                self.draw_simple_panels(screen, game, tracker, rect, fps)
+            else:
+                self.draw_panels(screen, game, tracker, rect, fps, hint="Settings")
             return
         if game.state not in ("play", "boom"):
             screen.blit(self.dim, rect)
@@ -832,6 +851,8 @@ class Renderer:
             screen.blit(white, rect)
         screen.set_clip(None)
 
+        if simple:
+            return self.draw_simple_panels(screen, game, tracker, rect, fps)
         self.draw_panels(screen, game, tracker, rect, fps)
         if theme.panels(screen.get_size(), rect)[0] is None:
             self.draw_corner_scores(screen, game, rect)
@@ -1025,7 +1046,7 @@ class Renderer:
             holding = any(game.hover[z] > 0 for z in zones)
             self.message(screen, rect, "Keep holding..." if holding else "Hold your hand on one", 0.55, 0.045,
                          theme.GOLD if holding else theme.CREAM)
-            self.message(screen, rect, "Remote:  Left = 1 player  |  Right = 2 players", 0.63, 0.026,
+            self.message(screen, rect, "Click one  |  Remote:  Left = 1 player, Right = 2", 0.63, 0.026,
                          (200, 190, 170))
         elif st == "menu":
             zones = game.menu_zones()
@@ -1060,7 +1081,7 @@ class Renderer:
             holding = any(game.hover[z] > 0 for z in zones)
             self.message(screen, rect, "Keep holding..." if holding else "Hold your hand on a game", 0.55, 0.045,
                          theme.GOLD if holding else theme.CREAM)
-            self.message(screen, rect, "Remote:  Left/Right = mode  |  Up = home  |  Down = players",
+            self.message(screen, rect, "Click one  |  Remote:  Left/Right = mode, Up = home, Down = players",
                          0.63, 0.026, (200, 190, 170))
         elif st == "ready":
             self.message(screen, rect, game.mode.upper(), 0.12, 0.08, theme.GOLD)
@@ -1129,6 +1150,18 @@ class Renderer:
                              to_layer(cx + side * 0.17 * k, 0.52), w)
             pygame.draw.line(self.layer, color, to_layer(cx + side * 0.06 * k, 0.55),
                              to_layer(cx + side * 0.08 * k, 0.93), w)
+
+    def draw_simple_panels(self, screen, game, tracker, rect, fps):
+        """Beside the picture in the plain look: just the clock and, if on, the debug line."""
+        W, H = screen.get_size()
+        side = W - rect.right - 16
+        if side > W * 0.12:
+            theme.text(screen, theme.font(min(side * 0.2, H * 0.07)), time.strftime("%H:%M"), theme.CREAM,
+                       outline=2, midtop=(rect.right + 8 + side / 2, H * 0.1))
+        if self.show_debug:
+            f = theme.font(max(11, H // 50), bold=False, name="consolas")
+            line = f"fps {fps:4.1f}  pose {tracker.pose_ms:4.1f} ms  people {len(game.present)}  rotate {tracker.rotate}"
+            theme.text(screen, f, line, (150, 145, 175), outline=1, bottomright=(W - 12, H - 8))
 
     def draw_panels(self, screen, game, tracker, rect, fps, hint=None):
         left, right = theme.panels(screen.get_size(), rect)

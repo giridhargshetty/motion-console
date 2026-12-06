@@ -65,6 +65,23 @@ class Home:
                 return self.pick(zone)
         return None
 
+    def zone_at(self, u, v):
+        for zone, (u0, v0, u1, v1) in self.zones.items():
+            if u0 <= u <= u1 and v0 <= v <= v1:
+                return zone
+        return None
+
+    def point(self, u, v):
+        """Mouse moved to (u, v) in 0..1 of the screen: highlight what's under it."""
+        zone = self.zone_at(u, v)
+        if zone:
+            self.focus = zone
+
+    def click(self, u, v):
+        """Mouse click: open what's under it straight away. Returns like update()."""
+        zone = self.zone_at(u, v)
+        return self.pick(zone) if zone else None
+
     def pick(self, zone):
         self.hover = dict.fromkeys(self.hover, 0.0)
         if zone == "settings":
@@ -128,7 +145,7 @@ class HomeRenderer:
             glow = self.glow(int(H * 0.5), ((40, 30, 90), (20, 50, 90), (70, 25, 60))[i])
             screen.blit(glow, glow.get_rect(center=(x, y)), special_flags=pygame.BLEND_ADD)
 
-        theme.text(screen, theme.font(H * 0.065), "MOTION CONSOLE", GOLD, outline=3, topleft=(W * 0.06, H * 0.045))
+        theme.text(screen, theme.font(H * 0.065), "MOTION BOX", GOLD, outline=3, topleft=(W * 0.06, H * 0.045))
         theme.text(screen, theme.font(H * 0.05), time.strftime("%H:%M"), theme.CREAM, outline=2,
                    midright=(W * 0.77, H * 0.085))
 
@@ -153,7 +170,7 @@ class HomeRenderer:
         else:
             msg = "Raise a hand, point at a game and hold"
         theme.text(screen, theme.font(H * 0.04), msg, theme.CREAM, outline=2, center=(W // 2, int(H * 0.925)))
-        theme.text(screen, theme.font(H * 0.024, name="arial"), "Remote:  arrows move  |  OK opens", (170, 165, 190),
+        theme.text(screen, theme.font(H * 0.024, name="arial"), "Mouse: click a game   |   Remote: arrows move, OK opens", (170, 165, 190),
                    outline=1, center=(W // 2, int(H * 0.97)))
         for u, v in game.pointers():  # where your hands point
             self.cursor(screen, (int(u * W), int(v * H)), H * 0.03)
